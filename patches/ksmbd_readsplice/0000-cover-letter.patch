@@ -1,0 +1,47 @@
+From 380daba5c05e6d15403a2abb68d6ce6d7fec8960 Mon Sep 17 00:00:00 2001
+From: Huiwen He <hehuiwen@kylinos.cn>
+Date: Tue, 24 Nov 2026 20:22:42 +0800
+Subject: [PATCH 0/2] ksmbd: splice READ payloads over TCP
+
+ksmbd reads file data into a private response buffer. TCP then copies
+the payload into an skb. If the reply must be queued, ksmbd also
+copies the unsent bytes into a queue buffer.
+
+This series uses MSG_SPLICE_PAGES to avoid those TCP copies for plain,
+standalone READs: patch 1 splices the initial TCP send from private
+pages and a header page fragment, and patch 2 retains references to
+unsent payload folios on the send queue so the send worker can splice
+them as well.
+
+Summary of fio sequential read results (16 jobs, QD32 per job, SMB3.1.1
+tmpfs; each column is relative to the preceding commit):
+
+Channels  I/O         Throughput change        Host Gcycles/GiB change
+                     patch 1    patch 2          patch 1    patch 2
+       1  4 KiB        -0.3%      -0.9%            +1.8%      -1.1%
+       1  64 KiB      +28.4%      +0.9%           -31.5%      -5.9%
+       1  256 KiB     +60.8%      +5.3%           -40.5%     -22.5%
+       1  1 MiB       +51.5%      +9.2%           -33.1%     -32.2%
+       4  4 KiB        +0.2%      +0.2%            +0.9%      +0.2%
+       4  64 KiB       +3.9%      +2.6%            -6.9%      +0.8%
+       4  256 KiB     +12.1%      -0.4%           -43.0%      -0.8%
+       4  1 MiB       +17.6%      +7.1%           -39.5%     -34.7%
+
+Huiwen He (2):
+  ksmbd: send READ payloads with MSG_SPLICE_PAGES
+  ksmbd: retain unsent READ pages on the TCP send queue
+
+ fs/smb/server/connection.c    |  18 +++
+ fs/smb/server/connection.h    |   1 +
+ fs/smb/server/ksmbd_work.c    |  24 ++--
+ fs/smb/server/ksmbd_work.h    |   8 +-
+ fs/smb/server/smb2pdu.c       |  74 +++++++++--
+ fs/smb/server/transport_tcp.c | 223 ++++++++++++++++++++++++++++++----
+ fs/smb/server/transport_tcp.h |   1 +
+ 7 files changed, 301 insertions(+), 48 deletions(-)
+
+
+base-commit: 89d5e8fdd5a74a318d18b7267c4ec5d70b2285f1
+-- 
+2.43.0
+
