@@ -1,0 +1,30 @@
+From 9ba40ed6cfbebf549f5a3d1c4565bf7d87a9d2fd Mon Sep 17 00:00:00 2001
+From: Huiwen He <hehuiwen@kylinos.cn>
+Date: Wed, 9 Dec 2026 14:43:54 +0800
+Subject: [PATCH v2 0/3] ksmbd: use smaller reply buffers for metadata operations
+
+This series reduces reply buffer allocations for common SMB metadata
+operations.
+
+Since v1 [1], patch 3 also caps the space reserved for POSIX query data
+in compound replies at the client's OutputBufferLength, as suggested by
+ChenXiaoSong.
+
+[1] https://lore.kernel.org/linux-cifs/20261208070059.3814645-1-huiwen.he@linux.dev/
+
+Thanks,
+Huiwen
+
+Huiwen He (3):
+  ksmbd: return long pathnames in standalone POSIX file queries
+  ksmbd: shrink reply buffers for CREATE, SET_INFO and CLOSE compounds
+  ksmbd: shrink reply buffers for FILE_ALL_INFORMATION and POSIX queries
+
+ fs/smb/server/smb2pdu.c | 208 ++++++++++++++++++++++++++++++++--------
+ 1 file changed, 168 insertions(+), 40 deletions(-)
+
+
+base-commit: 43dc36660aff09d415b2949d3498c94763798b21
+-- 
+2.43.0
+
